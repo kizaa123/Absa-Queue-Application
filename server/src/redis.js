@@ -90,7 +90,14 @@ export async function initRedis() {
       redisLabel = `${local} (already running)`;
     } else {
       const dataDir = await ensurePersistDir();
-      const { RedisMemoryServer } = await import('redis-memory-server');
+      let RedisMemoryServer;
+      try {
+        ({ RedisMemoryServer } = await import('redis-memory-server'));
+      } catch {
+        throw new Error(
+          'Embedded Redis is not installed. Set REDIS_URL, or run npm install --prefix server (with devDependencies) for local use.',
+        );
+      }
       memoryServer = new RedisMemoryServer({
         instance: {
           port: 6379,
