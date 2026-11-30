@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Brand, Elapsed, Notice, Waiting } from '../components';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Brand, Notice, Waiting } from '../components';
 import { formatDuration, formatTime } from '../format';
 import { useAutoClear } from '../useAutoClear';
 import { useLive } from '../useLive';
-
-const PIN_KEY = 'absa.pin';
+import { NAME_KEY, PIN_KEY, staffSignedIn } from '../staffAuth';
 
 export default function Dashboard() {
-  const [pin, setPin] = useState(sessionStorage.getItem(PIN_KEY) || '');
-  const [draft, setDraft] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const { state, authError, problem } = useLive(pin || null);
+  const navigate = useNavigate();
+  const pin = sessionStorage.getItem(PIN_KEY) || '';
+  const { state, authError, problem } = useLive(staffSignedIn() ? pin : null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -20,39 +19,16 @@ export default function Dashboard() {
 
   useAutoClear(notice, setNotice);
   useAutoClear(error, setError);
-  useAutoClear(loginError, setLoginError);
 
   useEffect(() => {
     if (!authError) return;
     sessionStorage.removeItem(PIN_KEY);
-    setPin('');
-    setLoginError(authError);
-  }, [authError]);
+    sessionStorage.removeItem(NAME_KEY);
+    navigate('/teller', { replace: true, state: { returnTo: '/dashboard' } });
+  }, [authError, navigate]);
 
-  if (!pin) {
-    return (
-      <main className="page narrow">
-        <Brand />
-        <h1>Branch dashboard</h1>
-        <p className="lead">Staff only. The default demo PIN is 2468.</p>
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            sessionStorage.setItem(PIN_KEY, draft);
-            setLoginError('');
-            setPin(draft);
-          }}
-        >
-          <label>
-            Teller PIN
-            <input value={draft} onChange={(event) => setDraft(event.target.value)} type="password" inputMode="numeric" required />
-          </label>
-          <Notice tone="warn">{loginError}</Notice>
-          <button className="btn btn-primary btn-xl" type="submit">View the live queue</button>
-        </form>
-      </main>
-    );
+  if (!staffSignedIn()) {
+    return <Navigate to="/teller" replace state={{ returnTo: '/dashboard' }} />;
   }
 
   if (!state?.stats) return <Waiting problem={problem} />;
@@ -80,7 +56,8 @@ export default function Dashboard() {
             type="button"
             onClick={() => {
               sessionStorage.removeItem(PIN_KEY);
-              setPin('');
+              sessionStorage.removeItem(NAME_KEY);
+              navigate('/teller', { replace: true });
             }}
           >
             Sign out
@@ -156,7 +133,6 @@ export default function Dashboard() {
                         <b>{index === 0 ? 'Next' : index + 1}</b>
                         <strong>{ticket.id}</strong>
                         <span>{ticket.name}</span>
-                        <Elapsed from={ticket.joinedAt} />
                       </li>
                     ))}
                   </ol>

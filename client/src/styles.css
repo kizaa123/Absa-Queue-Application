@@ -112,45 +112,26 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
   background: #fdf0f1; color: var(--red); border: 1px solid #f5d4d6;
 }
 .service-icon svg { width: 28px; height: 28px; }
+.service-icon .fa-solid { font-size: 26px; line-height: 1; }
 .service-card-body { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .service-card-title { font-size: 20px; line-height: 1.2; letter-spacing: -0.02em; }
 .service-card-desc {
   margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; font-weight: 500;
 }
-.kiosk-top { margin-bottom: 20px; width: 100%; }
-.kiosk-staff-wrap { position: relative; flex-shrink: 0; }
-.kiosk-staff-btn {
+.kiosk-top {
+  margin-bottom: 20px;
+  width: 100%;
+  position: relative;
+  z-index: 5;
+}
+.kiosk-open-teller {
+  flex-shrink: 0;
   min-height: 44px;
   padding: 10px 16px;
   font-size: 15px;
   border-radius: 12px;
-}
-.kiosk-staff-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 30;
-  min-width: 196px;
-  display: grid;
-  gap: 4px;
-  padding: 8px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-}
-.kiosk-staff-menu a {
-  display: block;
-  padding: 12px 14px;
-  border-radius: 10px;
-  font-weight: 800;
-  font-size: 15px;
-  color: var(--ink);
+  white-space: nowrap;
   text-decoration: none;
-}
-.kiosk-staff-menu a:hover {
-  background: #fff1f0;
-  color: var(--red);
 }
 .kiosk-home-actions {
   display: flex;
@@ -187,6 +168,7 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
 }
 .service-icon-sm { width: 40px; height: 40px; border-radius: 10px; }
 .service-icon-sm svg { width: 22px; height: 22px; }
+.service-icon-sm .fa-solid { font-size: 20px; }
 .kiosk-form { margin-top: 8px; }
 .kiosk-form-spaced { gap: 22px; }
 .kiosk-find-lead { margin-bottom: 8px; }

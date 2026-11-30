@@ -1,5 +1,5 @@
 import { config, serviceById } from './config.js';
-import { redis } from './redis.js';
+import { redis, hsetAll } from './redis.js';
 import { sendSms, messageFor } from './sms.js';
 import { cleanName, normalizePhone, maskPhone, formatPhone, httpError } from './phone.js';
 
@@ -125,7 +125,7 @@ export async function ensureCounters() {
     const key = counterKey(String(index));
     const exists = await redis.exists(key);
     if (!exists) {
-      await redis.hset(key, {
+      await hsetAll(key, {
         id: String(index),
         label: `Counter ${index}`,
         tellerName: '',
@@ -160,7 +160,7 @@ async function ensureStats() {
     for (const service of config.services) {
       patch[`served:${service.id}`] = '0';
     }
-    await redis.hset('absa:stats', patch);
+    await hsetAll('absa:stats', patch);
   }
   return day;
 }
@@ -325,7 +325,7 @@ export async function checkIn({ name, phone, serviceId }) {
   const sequence = await redis.incr(`absa:seq:${service.id}`);
   const id = `${service.prefix}${String(sequence).padStart(3, '0')}`;
   const now = Date.now();
-  await redis.hset(ticketKey(id), {
+  await hsetAll(ticketKey(id), {
     id,
     name: clean,
     phone: mobile,
@@ -412,7 +412,7 @@ export async function openCounter({ counterId, tellerName, serviceId }) {
       throw httpError(400, 'Complete the current customer before changing service.');
     }
   }
-  await redis.hset(counterKey(counter.id), { tellerName: name, serviceId: service.id });
+  await hsetAll(counterKey(counter.id), { tellerName: name, serviceId: service.id });
   await pushActivity(`${name} opened ${counter.label} for ${service.name}`);
   return getCounter(counter.id);
 }
@@ -424,7 +424,7 @@ export async function callNext(counterId) {
   if (result === 'EMPTY' || !result) throw httpError(400, 'Nobody is waiting in this queue.');
 
   const now = Date.now();
-  await redis.hset(ticketKey(result), {
+  await hsetAll(ticketKey(result), {
     status: 'serving',
     calledAt: String(now),
     counterId: counter.id,
@@ -438,7 +438,7 @@ export async function callNext(counterId) {
     kind: 'called',
     body: messageFor('called', ticket),
   });
-  await redis.hset('absa:lastCalled', {
+  await hsetAll('absa:lastCalled', {
     ticketId: ticket.id,
     counterLabel: counter.label,
     serviceName: ticket.serviceName,
@@ -454,7 +454,7 @@ export async function recall(counterId) {
   const ticket = await getTicket(counter.currentTicketId);
   if (!ticket || ticket.status !== 'serving') throw httpError(400, 'There is no customer to call again.');
   const now = Date.now();
-  await redis.hset('absa:lastCalled', {
+  await hsetAll('absa:lastCalled', {
     ticketId: ticket.id,
     counterLabel: counter.label,
     serviceName: ticket.serviceName,
@@ -489,7 +489,7 @@ async function release(ticket, status) {
     if (current === ticket.id) await redis.hset(counterKey(ticket.counterId), 'currentTicketId', '');
   }
   const now = Date.now();
-  await redis.hset(ticketKey(ticket.id), { status, completedAt: String(now) });
+  await hsetAll(ticketKey(ticket.id), { status, completedAt: String(now) });
 
   if (status === 'completed' && ticket.calledAt && ticket.joinedAt) {
     const wait = Math.max(0, ticket.calledAt - ticket.joinedAt);
@@ -550,11 +550,11 @@ export async function callWaitingToCounter(ticketId, counterId) {
   }
 
   await redis.lrem(queueKey(ticket.serviceId), 0, ticket.id);
-  await redis.hset(counterKey(counter.id), { currentTicketId: ticket.id });
+  await hsetAll(counterKey(counter.id), { currentTicketId: ticket.id });
   await redis.sadd('absa:serving', ticket.id);
 
   const now = Date.now();
-  await redis.hset(ticketKey(ticket.id), {
+  await hsetAll(ticketKey(ticket.id), {
     status: 'serving',
     calledAt: String(now),
     counterId: counter.id,
@@ -568,7 +568,7 @@ export async function callWaitingToCounter(ticketId, counterId) {
     kind: 'called',
     body: messageFor('called', await getTicket(ticket.id)),
   });
-  await redis.hset('absa:lastCalled', {
+  await hsetAll('absa:lastCalled', {
     ticketId: ticket.id,
     counterLabel: counter.label,
     serviceName: ticket.serviceName,
@@ -586,7 +586,7 @@ export async function moveToBack(counterId) {
   await redis.hset(counterKey(counter.id), 'currentTicketId', '');
   await redis.lrem(queueKey(ticket.serviceId), 0, ticket.id);
   await redis.rpush(queueKey(ticket.serviceId), ticket.id);
-  await redis.hset(ticketKey(ticket.id), {
+  await hsetAll(ticketKey(ticket.id), {
     status: 'waiting',
     counterId: '',
     counterLabel: '',

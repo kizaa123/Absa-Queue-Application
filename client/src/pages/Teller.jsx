@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { NAME_KEY, PIN_KEY } from '../staffAuth';
 import { Brand, Elapsed, Notice, Waiting } from '../components';
 import { formatPhone, smsOutcome, tellerPhone } from '../format';
 import { announceNow } from '../sound';
 import { useAutoClear } from '../useAutoClear';
 import { useLive } from '../useLive';
 
-const PIN_KEY = 'absa.pin';
-const NAME_KEY = 'absa.tellerName';
 const COUNTER_KEY = 'absa.counter';
 
 function profileInitials(name) {
@@ -18,6 +18,8 @@ function profileInitials(name) {
 }
 
 export default function Teller() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [pin, setPin] = useState(sessionStorage.getItem(PIN_KEY) || '');
   const [tellerName, setTellerName] = useState(sessionStorage.getItem(NAME_KEY) || '');
   const [nameDraft, setNameDraft] = useState('');
@@ -147,6 +149,10 @@ export default function Teller() {
       setCounterId(counter);
       setPin(attempt);
       setPinDraft('');
+      const returnTo = location.state?.returnTo;
+      if (returnTo && typeof returnTo === 'string' && returnTo !== '/teller') {
+        navigate(returnTo, { replace: true, state: null });
+      }
     } catch (err) {
       setLoginError(err.status === 401 ? 'Incorrect teller PIN.' : err.message);
     } finally {
@@ -467,7 +473,6 @@ export default function Teller() {
                   <th>Name</th>
                   <th>Mobile</th>
                   {laneFilter === 'all' && <th>Service</th>}
-                  <th>Waiting</th>
                   <th className="teller-th-action">Action</th>
                 </tr>
               </thead>
@@ -479,7 +484,6 @@ export default function Teller() {
                     <td data-label="Name">{ticket.name}</td>
                     <td className="teller-phone" data-label="Mobile">{tellerPhone(ticket)}</td>
                     {laneFilter === 'all' && <td data-label="Service">{serviceName}</td>}
-                    <td data-label="Waiting"><Elapsed from={ticket.joinedAt} /></td>
                     <td className="teller-row-actions" data-label="Action">
                       <button
                         type="button"

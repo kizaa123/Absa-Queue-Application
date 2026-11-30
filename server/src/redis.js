@@ -122,6 +122,15 @@ export async function initRedis() {
   return redis;
 }
 
+/** Multi-field hash write (Redis 3 on Windows lacks variadic HSET). */
+export async function hsetAll(key, fields) {
+  if (!fields) return;
+  const map = typeof fields === 'object' && !Array.isArray(fields) ? fields : {};
+  const entries = Object.entries(map);
+  if (!entries.length) return;
+  await redis.hmset(key, Object.fromEntries(entries));
+}
+
 function registerScripts(client) {
   client.defineCommand('enqueueTicket', {
     numberOfKeys: 1,

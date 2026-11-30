@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { config } from './config.js';
-import { redis } from './redis.js';
+import { redis, hsetAll } from './redis.js';
 import { formatPhone } from './phone.js';
 
 function joinBody(ticket, peopleAhead, etaText) {
@@ -164,7 +164,7 @@ export async function sendSms({ to, body, ticketId = '', kind = 'test' }) {
       at,
       error,
     });
-    await redis.hset(`absa:ticket:${ticketId}`, {
+    await hsetAll(`absa:ticket:${ticketId}`, {
       smsHistory: JSON.stringify(history.slice(0, 8)),
       lastSmsStatus: status,
       lastSmsBody: body,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { BackArrow, Brand, Notice, PhoneInput, Waiting } from '../components';
+import { BackArrow, Brand, Notice, PhoneInput } from '../components';
 import { isCompleteSaMobile } from '../phoneInput';
 import { ServiceIcon } from '../serviceIcons';
 import { useLive } from '../useLive';
@@ -16,25 +16,21 @@ export default function Kiosk() {
   const [lookupPhone, setLookupPhone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [staffOpen, setStaffOpen] = useState(false);
 
   useEffect(() => {
     document.title = 'Join the queue · Absa';
   }, []);
 
-  useEffect(() => {
-    if (!staffOpen) return;
-    function close(event) {
-      if (event.target.closest?.('.kiosk-staff-wrap')) return;
-      setStaffOpen(false);
-    }
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, [staffOpen]);
-
-  if (!state && step === 'home') return <Waiting problem={problem} />;
-
   const service = state?.services?.find((item) => item.id === serviceId);
+
+  const kioskHeader = (
+    <header className="topbar kiosk-top">
+      <Brand />
+      <Link to="/teller" className="btn btn-ghost kiosk-open-teller">
+        Open teller
+      </Link>
+    </header>
+  );
 
   async function join(event) {
     event.preventDefault();
@@ -81,38 +77,18 @@ export default function Kiosk() {
     }
   }
 
+  if (!state && step === 'home') {
+    return (
+      <main className="page narrow">
+        {kioskHeader}
+        <p className="lead">{problem || 'Connecting to the branch queue…'}</p>
+      </main>
+    );
+  }
+
   return (
     <main className="page narrow">
-      <header className="topbar kiosk-top">
-        <Brand />
-        <div className="kiosk-staff-wrap">
-          <button
-            type="button"
-            className="btn btn-ghost kiosk-staff-btn"
-            aria-expanded={staffOpen}
-            aria-haspopup="menu"
-            onClick={(event) => {
-              event.stopPropagation();
-              setStaffOpen((open) => !open);
-            }}
-          >
-            Staff
-          </button>
-          {staffOpen && (
-            <nav className="kiosk-staff-menu" aria-label="Staff stations">
-              <Link to="/teller" onClick={() => setStaffOpen(false)}>
-                Teller
-              </Link>
-              <Link to="/waiting" onClick={() => setStaffOpen(false)}>
-                Waiting room
-              </Link>
-              <Link to="/dashboard" onClick={() => setStaffOpen(false)}>
-                Dashboard
-              </Link>
-            </nav>
-          )}
-        </div>
-      </header>
+      {kioskHeader}
 
       {step === 'home' && (
         <section className="hero hero-kiosk">
