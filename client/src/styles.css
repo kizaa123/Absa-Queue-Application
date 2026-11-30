@@ -117,7 +117,62 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
 .service-card-desc {
   margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; font-weight: 500;
 }
-.kiosk-top { margin-bottom: 20px; }
+.kiosk-top { margin-bottom: 20px; width: 100%; }
+.kiosk-staff-wrap { position: relative; flex-shrink: 0; }
+.kiosk-staff-btn {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 15px;
+  border-radius: 12px;
+}
+.kiosk-staff-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 196px;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.kiosk-staff-menu a {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.kiosk-staff-menu a:hover {
+  background: #fff1f0;
+  color: var(--red);
+}
+.kiosk-home-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.kiosk-home-or {
+  margin: 22px 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+.kiosk-home-secondary {
+  min-height: 64px;
+  font-size: 18px;
+}
 .service-pick { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
 .service-pick h1 { margin: 0; }
 .kiosk-step-head { margin-bottom: 24px; }
@@ -133,6 +188,8 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
 .service-icon-sm { width: 40px; height: 40px; border-radius: 10px; }
 .service-icon-sm svg { width: 22px; height: 22px; }
 .kiosk-form { margin-top: 8px; }
+.kiosk-form-spaced { gap: 22px; }
+.kiosk-find-lead { margin-bottom: 8px; }
 .ticket-shell {
   min-height: 70vh;
   display: flex;

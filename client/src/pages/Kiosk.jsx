@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { BackArrow, Brand, Notice, PhoneInput, Waiting } from '../components';
 import { isCompleteSaMobile } from '../phoneInput';
@@ -16,10 +16,21 @@ export default function Kiosk() {
   const [lookupPhone, setLookupPhone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [staffOpen, setStaffOpen] = useState(false);
 
   useEffect(() => {
     document.title = 'Join the queue · Absa';
   }, []);
+
+  useEffect(() => {
+    if (!staffOpen) return;
+    function close(event) {
+      if (event.target.closest?.('.kiosk-staff-wrap')) return;
+      setStaffOpen(false);
+    }
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [staffOpen]);
 
   if (!state && step === 'home') return <Waiting problem={problem} />;
 
@@ -74,18 +85,52 @@ export default function Kiosk() {
     <main className="page narrow">
       <header className="topbar kiosk-top">
         <Brand />
+        <div className="kiosk-staff-wrap">
+          <button
+            type="button"
+            className="btn btn-ghost kiosk-staff-btn"
+            aria-expanded={staffOpen}
+            aria-haspopup="menu"
+            onClick={(event) => {
+              event.stopPropagation();
+              setStaffOpen((open) => !open);
+            }}
+          >
+            Staff
+          </button>
+          {staffOpen && (
+            <nav className="kiosk-staff-menu" aria-label="Staff stations">
+              <Link to="/teller" onClick={() => setStaffOpen(false)}>
+                Teller
+              </Link>
+              <Link to="/waiting" onClick={() => setStaffOpen(false)}>
+                Waiting room
+              </Link>
+              <Link to="/dashboard" onClick={() => setStaffOpen(false)}>
+                Dashboard
+              </Link>
+            </nav>
+          )}
+        </div>
       </header>
 
       {step === 'home' && (
         <section className="hero hero-kiosk">
           <h1>Absa Virtual Queue Kiosk</h1>
           <p className="lead">Take a ticket and sit down.</p>
-          <button className="btn btn-primary btn-xl" type="button" onClick={() => { setError(''); setStep('service'); }}>
-            Join the queue
-          </button>
-          <button className="btn btn-ghost" type="button" onClick={() => { setError(''); setStep('find'); }}>
-            I already have a ticket
-          </button>
+          <div className="kiosk-home-actions">
+            <button className="btn btn-primary btn-xl" type="button" onClick={() => { setError(''); setStep('service'); }}>
+              Join the queue
+            </button>
+            <p className="kiosk-home-or">or</p>
+            <button
+              className="btn btn-ghost btn-xl kiosk-home-secondary"
+              type="button"
+              onClick={() => { setError(''); setStep('find'); }}
+            >
+              I already have a ticket
+            </button>
+          </div>
         </section>
       )}
 
@@ -126,7 +171,7 @@ export default function Kiosk() {
               {service.name}
             </p>
           </header>
-          <form className="stack kiosk-form" onSubmit={join}>
+          <form className="stack kiosk-form kiosk-form-spaced" onSubmit={join}>
             <label>
               Full name
               <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" autoCapitalize="words" required />
@@ -157,8 +202,8 @@ export default function Kiosk() {
         <section>
           <BackArrow onClick={() => setStep('home')} />
           <h1>Find your ticket</h1>
-          <p className="lead">Enter the mobile number you used at check-in.</p>
-          <form className="stack" onSubmit={findTicket}>
+          <p className="lead kiosk-find-lead">Enter the mobile number you used at check-in.</p>
+          <form className="stack kiosk-form-spaced" onSubmit={findTicket}>
             <label>
               Mobile number
               <PhoneInput value={lookupPhone} onChange={setLookupPhone} required />
