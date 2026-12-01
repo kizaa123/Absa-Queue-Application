@@ -16,11 +16,17 @@ services:
           name: absa-queue-redis
           property: connectionString
       - key: BRANCH_NAME
-        value: Absa Branch
+        value: Absa Rosebank
+      - key: SMS_SENDER_NAME
+        value: AbsaBank
       - key: BRANCH_CODE
-        value: "000000"
+        value: "632005"
       - key: BRANCH_TIMEZONE
         value: Africa/Accra
+      - key: COUNTER_COUNT
+        value: "4"
+      - key: AVG_SERVICE_MINUTES
+        value: "4"
       - key: TELLER_PIN
         sync: false
       - key: SMS_PROVIDER

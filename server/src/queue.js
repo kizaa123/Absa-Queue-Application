@@ -1,3 +1,32 @@
+/**
+ * Branch queue logic (data structure: FIFO queue per service lane).
+ *
+ * Presentation map — three operations:
+ *
+ * 1) ENQUEUE (customer joins at kiosk)
+ *    - API: POST /api/check-in → checkIn()
+ *    - Redis LIST absa:queue:{serviceId}: RPUSH ticket id at the TAIL (back of the line)
+ *    - Atomically: server/src/redis.js → enqueueTicket (LLEN then RPUSH)
+ *
+ * 2) DEQUEUE (teller “Call next” — strict first-in-first-out)
+ *    - API: POST /api/teller/call-next → callNext()
+ *    - Redis: LPOP from the HEAD of the same LIST (oldest waiter)
+ *    - Atomically: server/src/redis.js → takeNext (only if counter is free)
+ *
+ * 3) “PRIORITY” / skip-the-line (NOT a binary heap — manual pick)
+ *    - API: POST /api/teller/call or /api/waiting/call → callWaitingToCounter()
+ *    - LREM removes that ticket id from ANY position in the list, then serve
+ *    - priorityAt timestamp = UI badge only; list order is NOT rebuilt by priority score
+ *
+ * Redis layout:
+ * - LIST absa:queue:{serviceId}   ordered ticket ids [front … back]
+ * - HASH absa:ticket:{id}         name, phone, status, joinedAt, priorityAt, …
+ * - HASH absa:counter:{id}        teller + currentTicketId
+ * - SET  absa:serving             who is at a counter now
+ *
+ * Live dashboard: buildStaffState() LRANGE each list → order on screen = queue order.
+ */
+
 import { config, serviceById } from './config.js';
 import { redis, hsetAll } from './redis.js';
 import { sendSms, messageFor } from './sms.js';
@@ -195,6 +224,7 @@ async function listCounters(fullTickets) {
   return counters;
 }
 
+/** Snapshot for WebSocket: LRANGE each lane list, hydrate tickets in list order. */
 export async function buildStaffState() {
   await ensureCounters();
   const day = await ensureStats();
@@ -203,6 +233,7 @@ export async function buildStaffState() {
   let waiting = 0;
 
   for (const service of config.services) {
+    // Read queue left-to-right = front to back (same order teller “Call next” uses).
     const ids = await redis.lrange(queueKey(service.id), 0, -1);
     const tickets = [];
     for (const id of ids) {
@@ -311,6 +342,11 @@ async function activeTicketFor(phone) {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// ENQUEUE — customer joins the queue (kiosk check-in)
+// What happens: new ticket id → saved in HASH → id appended to tail of lane LIST.
+// Example list after three joins: [C001, C002, C003]  (C001 at front = called first)
+// ---------------------------------------------------------------------------
 export async function checkIn({ name, phone, serviceId }) {
   const service = serviceById(serviceId);
   if (!service) throw httpError(400, 'Choose the service you are here for.');
@@ -342,6 +378,7 @@ export async function checkIn({ name, phone, serviceId }) {
     smsHistory: '[]',
   });
 
+  // enqueueTicket: counts how many already waiting, then RPUSH this id (O(1) at tail).
   const ahead = Number(await redis.enqueueTicket(queueKey(service.id), id));
   await redis.hset(ticketKey(id), 'peopleAheadAtJoin', String(ahead));
   await redis.lpush(phoneKey(mobile), id);
@@ -417,6 +454,11 @@ export async function openCounter({ counterId, tellerName, serviceId }) {
   return getCounter(counter.id);
 }
 
+// ---------------------------------------------------------------------------
+// DEQUEUE (FIFO) — teller “Call next”
+// What happens: LPOP removes the id at the LIST head; that customer becomes “serving”.
+// If counter already has someone → takeNext returns BUSY (no second dequeue).
+// ---------------------------------------------------------------------------
 export async function callNext(counterId) {
   const counter = await requireOpenCounter(counterId);
   const result = await redis.takeNext(counterKey(counter.id), queueKey(counter.serviceId));
@@ -480,6 +522,9 @@ function parseRows(rows) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// REMOVE from queue — complete / cancel / leave (ticket leaves the LIST permanently)
+// ---------------------------------------------------------------------------
 async function release(ticket, status) {
   if (!['waiting', 'serving'].includes(ticket.status)) return ticket;
   await redis.lrem(queueKey(ticket.serviceId), 0, ticket.id);
@@ -532,6 +577,11 @@ export async function noShow(counterId) {
   return { ticket: updated };
 }
 
+// ---------------------------------------------------------------------------
+// OUT-OF-ORDER / “PRIORITY” CALL — pick any waiting ticket (not LPOP from front)
+// What happens: LREM deletes this id wherever it sits in the list (e.g. jump C003 before C001).
+// priorityAt is stored so the UI can show a priority stripe — we do NOT use a priority heap.
+// ---------------------------------------------------------------------------
 export async function callWaitingToCounter(ticketId, counterId) {
   const ticket = await requireTicket(ticketId);
   if (ticket.status !== 'waiting') {
@@ -549,6 +599,7 @@ export async function callWaitingToCounter(ticketId, counterId) {
     throw httpError(400, 'That counter is not serving this queue.');
   }
 
+  // Remove from queue without taking the front element (FIFO is intentionally bypassed).
   await redis.lrem(queueKey(ticket.serviceId), 0, ticket.id);
   await hsetAll(counterKey(counter.id), { currentTicketId: ticket.id });
   await redis.sadd('absa:serving', ticket.id);
@@ -560,7 +611,7 @@ export async function callWaitingToCounter(ticketId, counterId) {
     counterId: counter.id,
     counterLabel: counter.label,
     tellerName: counter.tellerName,
-    priorityAt: String(now),
+    priorityAt: String(now), // marker: “called out of order” for staff/waiting-room UI
   });
   const sms = await sendSms({
     to: ticket.phone,
@@ -578,6 +629,10 @@ export async function callWaitingToCounter(ticketId, counterId) {
   return { ticket: await getTicket(ticket.id), sms };
 }
 
+// ---------------------------------------------------------------------------
+// RE-ENQUEUE at tail — “move to back” (dequeue from counter, enqueue again at end)
+// What happens: LREM + RPUSH puts the same id at the back of the LIST (last to be called).
+// ---------------------------------------------------------------------------
 export async function moveToBack(counterId) {
   const counter = await requireOpenCounter(counterId);
   if (!counter.currentTicketId) throw httpError(400, 'There is no customer at this counter.');

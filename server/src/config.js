@@ -73,6 +73,8 @@ export const config = {
     name: process.env.BRANCH_NAME || 'Absa Rosebank',
     code: process.env.BRANCH_CODE || '632005',
   },
+  /** Name shown at the start of every SMS (e.g. AbsaBank). */
+  smsSender: (process.env.SMS_SENDER_NAME || 'AbsaBank').trim(),
   timezone: process.env.BRANCH_TIMEZONE || 'Africa/Johannesburg',
   tellerPin: process.env.TELLER_PIN || '2468',
   counterCount: Math.min(12, Math.max(1, Number(process.env.COUNTER_COUNT || 4))),

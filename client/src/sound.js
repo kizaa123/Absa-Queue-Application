@@ -121,8 +121,10 @@ export function callPhrase(ticketId, counterLabel) {
   return `Ticket ${spokenTicket(ticketId)}. Please move to ${spokenCounter(counterLabel)}.`;
 }
 
-/** Must run synchronously inside the user tap/click handler (required on iOS). */
-function speakImmediate(phrase, voice) {
+/**
+ * First speak() must run in the same tap/click (iOS). Optional onEnd runs after the line finishes.
+ */
+function speakImmediate(phrase, voice, onEnd) {
   const synthesis = window.speechSynthesis;
   if (!synthesis || !phrase) return false;
   try {
@@ -142,6 +144,10 @@ function speakImmediate(phrase, voice) {
     };
     utterance.onerror = (event) => {
       document.documentElement.dataset.speechError = event.error || 'error';
+      onEnd?.();
+    };
+    utterance.onend = () => {
+      onEnd?.();
     };
     activeUtterance = utterance;
     synthesis.speak(utterance);
@@ -153,11 +159,13 @@ function speakImmediate(phrase, voice) {
 
 let callVersion = 0;
 
+const REPEAT_GAP_MS = 450;
+
 export function announceNow(ticketId, counterLabel) {
   if (!ticketId || !counterLabel) return false;
   if (!window.speechSynthesis) return false;
 
-  callVersion += 1;
+  const version = ++callVersion;
   const phrase = callPhrase(ticketId, counterLabel);
   const voice = pickVoice();
 
@@ -169,6 +177,15 @@ export function announceNow(ticketId, counterLabel) {
   const ctx = context();
   if (ctx?.state === 'suspended') void ctx.resume();
 
+  const secondPass = () => {
+    if (version !== callVersion) return;
+    window.setTimeout(() => {
+      if (version !== callVersion) return;
+      playBell();
+      speakImmediate(phrase, voice);
+    }, REPEAT_GAP_MS);
+  };
+
   playBell();
-  return speakImmediate(phrase, voice);
+  return speakImmediate(phrase, voice, secondPass);
 }

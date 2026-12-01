@@ -131,7 +131,12 @@ export async function hsetAll(key, fields) {
   await redis.hmset(key, Object.fromEntries(entries));
 }
 
+/**
+ * Redis LIST = queue. Head (index 0) = next customer; tail = most recent join.
+ * These Lua scripts keep enqueue/dequeue atomic (safe if two tellers click at once).
+ */
 function registerScripts(client) {
+  // ENQUEUE: ARGV[1] = ticket id. LLEN = people already in line; RPUSH = join at back.
   client.defineCommand('enqueueTicket', {
     numberOfKeys: 1,
     lua: `
@@ -141,6 +146,7 @@ function registerScripts(client) {
     `,
   });
 
+  // DEQUEUE (FIFO): LPOP head of KEYS[2] only when KEYS[1] counter has no current customer.
   client.defineCommand('takeNext', {
     numberOfKeys: 2,
     lua: `

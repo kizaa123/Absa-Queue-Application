@@ -3,27 +3,45 @@ import { config } from './config.js';
 import { redis, hsetAll } from './redis.js';
 import { formatPhone } from './phone.js';
 
+const from = () => config.smsSender;
+
+/**
+ * textbee sends from a phone SIM — replies still reach that handset.
+ * This line tells customers not to reply; ignore the inbox or use a dedicated SIM.
+ */
+const NO_REPLY = ' Do not reply to this message.';
+
+function withFooter(text) {
+  return `${text}${NO_REPLY}`;
+}
+
 function joinBody(ticket, peopleAhead, etaText) {
   const ahead =
     peopleAhead === 0
       ? 'You are at the front of the queue.'
       : `${peopleAhead} ${peopleAhead === 1 ? 'person is' : 'people are'} ahead of you.`;
-  return `${config.branch.name}: Hi ${ticket.name}, your ticket is ${ticket.id} for ${ticket.serviceName}. ${ahead} ${etaText} We will text you when a teller calls your number.`;
+  return withFooter(
+    `${from()}: Hi ${ticket.name}, your ticket is ${ticket.id} for ${ticket.serviceName}. ${ahead} ${etaText} We will text you when a teller calls your number.`,
+  );
 }
 
 function calledBody(ticket) {
-  return `${config.branch.name}: Ticket ${ticket.id}, please come to ${ticket.counterLabel} now. ${ticket.tellerName} is ready to help you with ${ticket.serviceName}.`;
+  return withFooter(
+    `${from()}: Ticket ${ticket.id}, please come to ${ticket.counterLabel} now. ${ticket.tellerName} is ready to help you with ${ticket.serviceName}.`,
+  );
 }
 
 function recallBody(ticket) {
-  return `${config.branch.name}: Calling ticket ${ticket.id} again. Please go to ${ticket.counterLabel} now.`;
+  return withFooter(
+    `${from()}: Calling ticket ${ticket.id} again. Please go to ${ticket.counterLabel} now.`,
+  );
 }
 
 export function messageFor(kind, ticket, extras = {}) {
   if (kind === 'join') return joinBody(ticket, extras.peopleAhead ?? 0, extras.etaText || '');
   if (kind === 'called') return calledBody(ticket);
   if (kind === 'recall') return recallBody(ticket);
-  return `${config.branch.name}: This is a test from the virtual queue kiosk. Queue texts are working.`;
+  return withFooter(`${from()}: This is a test from the virtual queue kiosk. Queue texts are working.`);
 }
 
 async function deliver(to, body) {
