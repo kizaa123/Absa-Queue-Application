@@ -4,7 +4,7 @@ import { api } from '../api';
 import { NAME_KEY, PIN_KEY } from '../staffAuth';
 import { Brand, Elapsed, Notice, Waiting } from '../components';
 import { formatPhone, smsOutcome, tellerPhone } from '../format';
-import { announceNow } from '../sound';
+import { announceNow, primeSpeech } from '../sound';
 import { useAutoClear } from '../useAutoClear';
 import { useLive } from '../useLive';
 
@@ -38,7 +38,15 @@ export default function Teller() {
 
   useEffect(() => {
     document.title = 'Teller · Absa';
-    window.speechSynthesis?.getVoices();
+    const onPrime = () => {
+      primeSpeech();
+    };
+    window.addEventListener('pointerdown', onPrime, { once: true, passive: true });
+    window.addEventListener('touchstart', onPrime, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onPrime);
+      window.removeEventListener('touchstart', onPrime);
+    };
   }, []);
 
   useAutoClear(notice, setNotice);
@@ -270,7 +278,7 @@ export default function Teller() {
         });
       }
       if (!announceNow(ticket.id, counter.label)) {
-        setError('The call could not be spoken. A female voice is not available.');
+        setError('Turn up volume and allow sound in the browser. The call could not be spoken.');
       }
       const result = await api('/api/teller/call', {
         method: 'POST',
@@ -386,7 +394,7 @@ export default function Teller() {
               disabled={busy}
               onClick={() => {
                 if (!announceNow(current.id, counter.label)) {
-                  setError('The call could not be spoken. A female voice is not available.');
+                  setError('Turn up volume and allow sound in the browser. The call could not be spoken.');
                 }
                 run('/api/teller/recall', { counterId: counter.id }, 'Called again.');
               }}
@@ -438,7 +446,7 @@ export default function Teller() {
               onClick={async () => {
                 const next = queue[0];
                 if (!next || !announceNow(next.id, counter.label)) {
-                  setError('The call could not be spoken. A female voice is not available.');
+                  setError('Turn up volume and allow sound in the browser. The call could not be spoken.');
                 }
                 setBusy(true);
                 setError('');

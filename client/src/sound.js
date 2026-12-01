@@ -2,7 +2,6 @@ let cachedVoice = null;
 let activeUtterance = null;
 let audioContext = null;
 let bellBuffer = null;
-let speakTimer = 0;
 
 const DIGITS = {
   0: 'zero',
@@ -23,16 +22,41 @@ function isFemale(voice) {
   return /zira|hazel|susan|heera|samantha|victoria|karen|moira|fiona|kate|serena|linda|aria|natasha|female|woman/.test(label);
 }
 
+function voicesList() {
+  return window.speechSynthesis?.getVoices() || [];
+}
+
 function refreshVoice() {
-  const voices = window.speechSynthesis?.getVoices() || [];
+  const voices = voicesList();
   const english = voices.filter((voice) => /^en/i.test(voice.lang));
-  cachedVoice = (english.length ? english : voices).find(isFemale) || null;
+  const pool = english.length ? english : voices;
+  cachedVoice = pool.find(isFemale) || null;
   return cachedVoice;
+}
+
+function pickVoice() {
+  const preferred = cachedVoice || refreshVoice();
+  if (preferred) return preferred;
+  const voices = voicesList();
+  return (
+    voices.find((voice) => /^en(-|_)?(GB|US|ZA)/i.test(voice.lang))
+    || voices.find((voice) => /^en/i.test(voice.lang))
+    || voices[0]
+    || null
+  );
 }
 
 if (window.speechSynthesis) {
   refreshVoice();
   window.speechSynthesis.addEventListener('voiceschanged', refreshVoice);
+}
+
+/** Call once from a tap (e.g. teller login) so mobile browsers load voices early. */
+export function primeSpeech() {
+  refreshVoice();
+  voicesList();
+  const ctx = context();
+  if (ctx?.state === 'suspended') void ctx.resume();
 }
 
 function context() {
@@ -66,7 +90,7 @@ function makeBell(ctx) {
 function playBell() {
   const ctx = context();
   if (!ctx) return;
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended') void ctx.resume();
   if (!bellBuffer) bellBuffer = makeBell(ctx);
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
@@ -97,62 +121,54 @@ export function callPhrase(ticketId, counterLabel) {
   return `Ticket ${spokenTicket(ticketId)}. Please move to ${spokenCounter(counterLabel)}.`;
 }
 
-function wait(ms) {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
-function speak(phrase, voice) {
+/** Must run synchronously inside the user tap/click handler (required on iOS). */
+function speakImmediate(phrase, voice) {
   const synthesis = window.speechSynthesis;
-  if (!synthesis || !voice) return Promise.resolve();
-  return new Promise((resolve) => {
+  if (!synthesis || !phrase) return false;
+  try {
+    synthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(phrase);
-    utterance.voice = voice;
-    utterance.lang = voice.lang || 'en-US';
-    utterance.rate = 1;
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang || 'en-GB';
+    } else {
+      utterance.lang = 'en-GB';
+    }
+    utterance.rate = 0.95;
     utterance.pitch = 1;
     utterance.volume = 1;
     utterance.onstart = () => {
-      const count = Number(document.documentElement.dataset.speechCount || 0) + 1;
-      document.documentElement.dataset.speechCount = String(count);
       document.documentElement.dataset.speechStarted = 'yes';
     };
-    utterance.onend = () => resolve();
     utterance.onerror = (event) => {
       document.documentElement.dataset.speechError = event.error || 'error';
-      resolve();
     };
     activeUtterance = utterance;
-    if (synthesis.speaking || synthesis.pending) synthesis.cancel();
-    window.setTimeout(() => synthesis.speak(activeUtterance), 40);
-  });
+    synthesis.speak(utterance);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let callVersion = 0;
 
 export function announceNow(ticketId, counterLabel) {
-  const voice = cachedVoice || refreshVoice();
-  if (!voice || !ticketId || !counterLabel) return false;
+  if (!ticketId || !counterLabel) return false;
+  if (!window.speechSynthesis) return false;
+
+  callVersion += 1;
   const phrase = callPhrase(ticketId, counterLabel);
-  const version = ++callVersion;
+  const voice = pickVoice();
+
   document.documentElement.dataset.lastCall = phrase;
-  document.documentElement.dataset.voice = voice.name;
+  document.documentElement.dataset.voice = voice?.name || 'default';
   document.documentElement.dataset.speechError = '';
   document.documentElement.dataset.speechStarted = '';
-  document.documentElement.dataset.speechCount = '0';
-  window.clearTimeout(speakTimer);
 
-  const run = async () => {
-    for (let time = 0; time < 2; time += 1) {
-      if (version !== callVersion) return;
-      playBell();
-      await wait(650);
-      if (version !== callVersion) return;
-      await speak(phrase, voice);
-      await wait(350);
-    }
-  };
-  run();
-  return true;
+  const ctx = context();
+  if (ctx?.state === 'suspended') void ctx.resume();
+
+  playBell();
+  return speakImmediate(phrase, voice);
 }

@@ -17,11 +17,30 @@
 }
 
 * { box-sizing: border-box; }
+html {
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
+}
 html, body, #root { min-height: 100%; }
 body { margin: 0; background: var(--paper); }
 body[data-screen="tv"] { background: #f7f8f9; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button,
+a,
+input,
+select,
+.service-card,
+.wait-call,
+.wait-pick-counter,
+.wait-pick-cancel,
+.lane-filter,
+.back-arrow,
+.dock a {
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button { cursor: pointer; -webkit-appearance: none; appearance: none; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(32px, 4vw, 44px); letter-spacing: -0.03em; line-height: 1.08; font-weight: 700; }
 h2 { font-size: 22px; letter-spacing: -0.02em; font-weight: 700; }
@@ -98,6 +117,7 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
   text-align: left;
   padding: 22px 20px;
   display: flex;
+  -webkit-tap-highlight-color: transparent;
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
@@ -269,6 +289,15 @@ input:focus, select:focus { border-color: var(--red); box-shadow: 0 0 0 4px rgba
 .service-card:focus-visible {
   outline: 3px solid rgba(200, 16, 46, 0.35);
   outline-offset: 2px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .service-card:focus:not(:focus-visible),
+  button:focus:not(:focus-visible),
+  .wait-call:focus:not(:focus-visible),
+  .lane-filter:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .notice { border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: #f7f4ef; }
